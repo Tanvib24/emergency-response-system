@@ -1,0 +1,177 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Emergency Response Locator System - Free Tier Optimized
+
+Globals:
+  Function:
+    Runtime: python3.9
+    Timeout: 15
+    MemorySize: 128          # Minimum memory = minimum cost
+    Environment:
+      Variables:
+        AMBULANCES_TABLE: !Ref AmbulancesTable
+        REQUESTS_TABLE: !Ref RequestsTable
+        LOCATION_CALCULATOR_NAME: !Ref RouteCalculator
+
+Resources:
+
+  # ─── DynamoDB Tables ───────────────────────────────────────────────────────
+
+  AmbulancesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: Ambulances
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5    # Free tier: 25 RCU total — stay well under
+        WriteCapacityUnits: 5
+      AttributeDefinitions:
+        - AttributeName: ambulance_id
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+      KeySchema:
+        - AttributeName: ambulance_id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: status-index
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+          ProvisionedThroughput:
+            ReadCapacityUnits: 2
+            WriteCapacityUnits: 1
+
+  RequestsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: Requests
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+      AttributeDefinitions:
+        - AttributeName: request_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: request_id
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true          # Auto-delete old requests — keeps storage minimal
+
+  # ─── AWS Location Service ──────────────────────────────────────────────────
+
+  RouteCalculator:
+    Type: AWS::Location::RouteCalculator
+    Properties:
+      CalculatorName: EmergencyRouteCalc
+      DataSource: Esri          # Esri has generous free tier vs HERE
+      Description: Route calculator - called ONCE per emergency assignment
+
+  # ─── Lambda Functions ──────────────────────────────────────────────────────
+
+  RequestEmergencyFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: request-emergency
+      CodeUri: ../lambdas/
+      Handler: request_emergency.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AmbulancesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RequestsTable
+        - Statement:
+            Effect: Allow
+            Action: geo:CalculateRoute
+            Resource: !GetAtt RouteCalculator.CalculatorArn
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            RestApiId: !Ref EmergencyApi
+            Path: /request-emergency
+            Method: POST
+
+  NearestAmbulanceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: nearest-ambulance
+      CodeUri: ../lambdas/
+      Handler: nearest_ambulance.lambda_handler
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref AmbulancesTable
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            RestApiId: !Ref EmergencyApi
+            Path: /nearest-ambulance
+            Method: GET
+
+  TrackRequestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: track-request
+      CodeUri: ../lambdas/
+      Handler: track_request.lambda_handler
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref RequestsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref AmbulancesTable
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            RestApiId: !Ref EmergencyApi
+            Path: /track/{request_id}
+            Method: GET
+
+  UpdateLocationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: update-location
+      CodeUri: ../lambdas/
+      Handler: update_location.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AmbulancesTable
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            RestApiId: !Ref EmergencyApi
+            Path: /update-location
+            Method: POST
+
+  # ─── API Gateway ───────────────────────────────────────────────────────────
+
+  EmergencyApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: EmergencyResponseAPI
+      StageName: prod
+      Cors:
+        AllowMethods: "'GET,POST,OPTIONS'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+        AllowOrigin: "'*'"
+      # Throttling — prevents runaway costs if traffic spikes
+      MethodSettings:
+        - ResourcePath: "/*"
+          HttpMethod: "*"
+          ThrottlingBurstLimit: 50
+          ThrottlingRateLimit: 20
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway endpoint
+    Value: !Sub "https://${EmergencyApi}.execute-api.${AWS::Region}.amazonaws.com/prod"
+  AmbulancesTableName:
+    Value: !Ref AmbulancesTable
+  RequestsTableName:
+    Value: !Ref RequestsTable

@@ -1,0 +1,55 @@
+{
+  "tables": [
+    {
+      "TableName": "Ambulances",
+      "KeySchema": [
+        { "AttributeName": "ambulance_id", "KeyType": "HASH" }
+      ],
+      "AttributeDefinitions": [
+        { "AttributeName": "ambulance_id", "AttributeType": "S" },
+        { "AttributeName": "status", "AttributeType": "S" }
+      ],
+      "GlobalSecondaryIndexes": [
+        {
+          "IndexName": "status-index",
+          "KeySchema": [
+            { "AttributeName": "status", "KeyType": "HASH" }
+          ],
+          "Projection": { "ProjectionType": "ALL" },
+          "ProvisionedThroughput": { "ReadCapacityUnits": 2, "WriteCapacityUnits": 1 }
+        }
+      ],
+      "ProvisionedThroughput": { "ReadCapacityUnits": 5, "WriteCapacityUnits": 5 },
+      "SampleItem": {
+        "ambulance_id": "AMB-001",
+        "latitude": 28.6139,
+        "longitude": 77.2090,
+        "status": "AVAILABLE",
+        "last_updated": "2026-04-10T10:00:00Z",
+        "driver_name": "John Doe"
+      }
+    },
+    {
+      "TableName": "Requests",
+      "KeySchema": [
+        { "AttributeName": "request_id", "KeyType": "HASH" }
+      ],
+      "AttributeDefinitions": [
+        { "AttributeName": "request_id", "AttributeType": "S" }
+      ],
+      "ProvisionedThroughput": { "ReadCapacityUnits": 5, "WriteCapacityUnits": 5 },
+      "SampleItem": {
+        "request_id": "REQ-uuid-001",
+        "user_lat": 28.6200,
+        "user_lng": 77.2100,
+        "ambulance_id": "AMB-001",
+        "status": "ASSIGNED",
+        "eta_minutes": 8,
+        "route_cached": true,
+        "route_summary": "Via NH-48, 4.2km",
+        "created_at": "2026-04-10T10:01:00Z",
+        "ttl": 1744300000
+      }
+    }
+  ]
+}

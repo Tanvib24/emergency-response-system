@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emergency Response System</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🚑 Emergency Response System</h1>
+            <p>Find and track the nearest ambulance</p>
+        </header>
+
+        <div class="main-content">
+            <!-- Map Section -->
+            <div class="map-container">
+                <div id="map"></div>
+            </div>
+
+            <!-- Control Panel -->
+            <div class="control-panel">
+                <div class="section">
+                    <h2>Your Location</h2>
+                    <button id="getLocationBtn" class="btn btn-primary">
+                        📍 Get My Location
+                    </button>
+                    <div id="locationDisplay" class="info-box hidden">
+                        <p><strong>Latitude:</strong> <span id="userLat">-</span></p>
+                        <p><strong>Longitude:</strong> <span id="userLng">-</span></p>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <h2>Find Ambulance</h2>
+                    <button id="findAmbulanceBtn" class="btn btn-secondary" disabled>
+                        🔍 Find Nearest Ambulance
+                    </button>
+                    <div id="ambulanceInfo" class="info-box hidden"></div>
+                </div>
+
+                <div class="section">
+                    <h2>Request Emergency</h2>
+                    <button id="requestEmergencyBtn" class="btn btn-danger" disabled>
+                        🚨 Request Emergency
+                    </button>
+                    <div id="emergencyInfo" class="info-box hidden"></div>
+                </div>
+
+                <div class="section">
+                    <h2>Track Ambulance</h2>
+                    <div id="trackingInfo" class="info-box hidden">
+                        <p><strong>Request ID:</strong> <span id="requestId">-</span></p>
+                        <p><strong>Ambulance:</strong> <span id="ambulanceId">-</span></p>
+                        <p><strong>Distance:</strong> <span id="distance">-</span> km</p>
+                        <p><strong>ETA:</strong> <span id="eta">-</span> minutes</p>
+                        <p><strong>Status:</strong> <span id="status" class="status-badge">-</span></p>
+                    </div>
+                    <button id="stopTrackingBtn" class="btn btn-secondary hidden">
+                        ⏹️ Stop Tracking
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>Built with AWS Lambda, DynamoDB, and Location Service</p>
+        </footer>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
